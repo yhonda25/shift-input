@@ -9,6 +9,7 @@ import socketserver
 import threading
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import unquote
 
 ADMIN_PORT = int(os.environ.get('ADMIN_PORT', '8080'))
 INPUT_PORT = int(os.environ.get('INPUT_PORT', '8081'))
@@ -242,6 +243,45 @@ class BaseHandler(http.server.SimpleHTTPRequestHandler):
             files.append(item)
         self._send_json(200, {'folder': 'data/submissions', 'files': files})
 
+    def _resolve_submission_file(self, raw_name: str):
+        stored = Path(unquote(raw_name or '')).name
+        if not stored or stored in ('.', '..') or stored.startswith('.'):
+            return None
+        if not stored.endswith('.json'):
+            return None
+        path = (SUBMISSIONS_DIR / stored).resolve()
+        try:
+            path.relative_to(SUBMISSIONS_DIR.resolve())
+        except ValueError:
+            return None
+        if not path.is_file():
+            return None
+        return path
+
+    def _handle_delete_submission(self):
+        raw = self._path_only()[len('/api/submissions/'):]
+        path = self._resolve_submission_file(raw)
+        if path is None:
+            self._send_json(404, {'error': '指定の提出データが見つかりません'})
+            return
+        try:
+            path.unlink()
+        except OSError as e:
+            self._send_json(500, {'error': str(e)})
+            return
+        self._send_json(200, {'ok': True, 'deleted': path.name})
+
+    def _handle_delete_all_submissions(self):
+        deleted = []
+        try:
+            for path in SUBMISSIONS_DIR.glob('*.json'):
+                path.unlink()
+                deleted.append(path.name)
+        except OSError as e:
+            self._send_json(500, {'error': str(e)})
+            return
+        self._send_json(200, {'ok': True, 'deleted': deleted, 'count': len(deleted)})
+
     def _rewrite_default_page(self):
         path = self._path_only()
         if path in ('/', '/index.html') and self.default_page != 'index.html':
@@ -274,6 +314,16 @@ class AdminHandler(BaseHandler):
         path = self._path_only()
         if path == '/api/month-config':
             self._handle_save_month_config()
+            return
+        self.send_error(404)
+
+    def do_DELETE(self):
+        path = self._path_only()
+        if path == '/api/submissions':
+            self._handle_delete_all_submissions()
+            return
+        if path.startswith('/api/submissions/'):
+            self._handle_delete_submission()
             return
         self.send_error(404)
 
