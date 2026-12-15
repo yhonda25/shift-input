@@ -88,18 +88,65 @@ async function renderSubmissions() {
       ? `<ul class="submission-list">${files.map((f) => {
           const period = f.year && f.month ? `${f.year}年${f.month}月` : '';
           const when = f.submittedAt || f.savedAt || '';
-          return `<li class="submission-card"><div class="submission-name">${escapeHtml(f.name || f.filename)}</div><div class="submission-meta">${escapeHtml([period, when, f.path].filter(Boolean).join(' ／ '))}</div></li>`;
+          const label = [f.name || f.filename, period].filter(Boolean).join(' ／ ');
+          return `<li class="submission-card">
+            <div class="submission-body">
+              <div class="submission-name">${escapeHtml(f.name || f.filename)}</div>
+              <div class="submission-meta">${escapeHtml([period, when].filter(Boolean).join(' ／ '))}</div>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm btn-delete-submission" data-filename="${escapeHtml(f.filename)}" data-label="${escapeHtml(label)}">削除</button>
+          </li>`;
         }).join('')}</ul>`
       : '<p class="hint">まだ送信結果はありません。入力画面から希望を送信すると、data/submissions に JSON が保存されます。同一名・同一月は最新版で上書きされます。</p>';
     panel.innerHTML = `
-      <div class="panel-header">
-        <h2>送信結果（JSON）</h2>
-        <p class="hint">保存先: data/submissions（同一名・同一月は最新版を上書き）</p>
+      <div class="panel-header submissions-header">
+        <div>
+          <h2>送信結果（JSON）</h2>
+          <p class="hint">保存先: data/submissions（同一名・同一月は最新版を上書き）</p>
+        </div>
+        ${files.length ? '<button type="button" class="btn btn-danger btn-sm" id="btn-delete-all-submissions">すべて削除</button>' : ''}
       </div>
       ${rows}
     `;
+    bindSubmissionActions(panel);
   } catch {
     panel.innerHTML = `<div class="panel-header"><h2>送信結果</h2><p class="hint">python3 serve.py 起動中は、送信 JSON が data/submissions に保存されます。</p></div>`;
+  }
+}
+
+function bindSubmissionActions(panel) {
+  panel.querySelectorAll('.btn-delete-submission').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const filename = btn.dataset.filename;
+      const label = btn.dataset.label || filename;
+      if (!confirm(`${label} の提出データを削除しますか？この操作は取り消せません。`)) return;
+      btn.disabled = true;
+      try {
+        const res = await fetch(`/api/submissions/${encodeURIComponent(filename)}`, { method: 'DELETE' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || '削除に失敗しました');
+        await renderSubmissions();
+      } catch (err) {
+        btn.disabled = false;
+        alert(err.message || '削除に失敗しました');
+      }
+    });
+  });
+  const deleteAll = panel.querySelector('#btn-delete-all-submissions');
+  if (deleteAll) {
+    deleteAll.addEventListener('click', async () => {
+      if (!confirm('提出データをすべて削除しますか？この操作は取り消せません。')) return;
+      deleteAll.disabled = true;
+      try {
+        const res = await fetch('/api/submissions', { method: 'DELETE' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || '削除に失敗しました');
+        await renderSubmissions();
+      } catch (err) {
+        deleteAll.disabled = false;
+        alert(err.message || '削除に失敗しました');
+      }
+    });
   }
 }
 
