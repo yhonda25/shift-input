@@ -133,6 +133,15 @@
   background: #047857;
 }
 
+.btn-danger {
+  background: #dc2626;
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: #b91c1c;
+}
+
 .status-msg {
   margin-top: 0.75rem;
   color: var(--success);
@@ -267,11 +276,30 @@
   gap: 0.5rem;
 }
 
+.submissions-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.submissions-header h2 {
+  margin: 0 0 0.25rem;
+}
+
 .submission-card {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 0.75rem;
   background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.submission-body {
+  min-width: 0;
 }
 
 .submission-name {
@@ -282,4 +310,8 @@
   font-size: 0.8rem;
   color: var(--muted);
   margin-top: 0.2rem;
+}
+
+.submission-card .btn {
+  flex-shrink: 0;
 }
